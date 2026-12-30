@@ -433,30 +433,28 @@ test "group selection matches values and honors config order for every share sha
                     x25519: if shape == 1 || shape == 3 { .Some(x_share) } else { .None },
                     p256: if shape == 2 || shape == 3 { .Some(p_share) } else { .None },
                 }
-                let expected: Option<Group> = Option.None
+                // Expected: the most preferred supported group. Its share is used if the client
+                // sent one; otherwise it is requested with HelloRetryRequest (no share).
+                // A share for a less preferred group must never be chosen.
+                let preferred: Option<Group> = Option.None
                 for group in config {
-                    if expected is Option.Some { break }
-                    if group == Group.X25519 && x && shares.x25519 is Option.Some { expected = Option.Some(group) }
-                    if group == Group.Secp256r1 && p && shares.p256 is Option.Some { expected = Option.Some(group) }
+                    if preferred is Option.Some { break }
+                    if group == Group.X25519 && x { preferred = Option.Some(group) }
+                    if group == Group.Secp256r1 && p { preferred = Option.Some(group) }
                 }
                 let outcome: Result<(Group, Option<HsReader>), RuleBroken> = sct_group_outcome(sct_config_with_groups(config.clone()), x, p, shares)
-                if expected is Option.Some(group) {
+                if preferred is Option.Some(group) {
                     let .Ok((actual, share)) = outcome else { fail RuleBroken { rule: .NoCommonGroup } }
-                    let .Some(selected) = share else { fail RuleBroken { rule: .BadKeyShare } }
-                    assert actual == group && hs_left(selected) == group.share_len()
-                } else {
-                    let hrr: Option<Group> = Option.None
-                    for group in config {
-                        if hrr is Option.Some { break }
-                        if group == Group.X25519 && x { hrr = Option.Some(group) }
-                        if group == Group.Secp256r1 && p { hrr = Option.Some(group) }
-                    }
-                    if hrr is Option.Some(group) {
-                        let .Ok((actual, share)) = outcome else { fail RuleBroken { rule: .NoCommonGroup } }
-                        assert actual == group && share is .None
+                    assert actual == group
+                    let has_share: bool = (group == Group.X25519 && shares.x25519 is Option.Some(_)) || (group == Group.Secp256r1 && shares.p256 is Option.Some(_))
+                    if has_share {
+                        let .Some(selected) = share else { fail RuleBroken { rule: .BadKeyShare } }
+                        assert hs_left(selected) == group.share_len()
                     } else {
-                        assert outcome is .Err(RuleBroken { rule: .NoCommonGroup })
+                        assert share is .None
                     }
+                } else {
+                    assert outcome is .Err(RuleBroken { rule: .NoCommonGroup })
                 }
             }
         }

@@ -333,11 +333,11 @@ priv fn srv_choose_suite(cfg: SharedServerConfig, offered: [bool; 3]) -> CipherS
     fail RuleBroken { rule: Rule.NoCommonSuite }
 }
 
-/// Pick the first configured share. Save the first mutually supported group for a
-/// HelloRetryRequest only if the client supplied no usable share.
+/// Picks the most preferred mutually supported group (server-preference order). If the client
+/// sent a share for it, that share is used; otherwise the server asks for it with a
+/// HelloRetryRequest (RFC 8446 §4.1.4). A share for a less preferred group is never accepted.
 priv fn srv_choose_group(cfg: SharedServerConfig, supported_x: bool, supported_p: bool, supported_384: bool, shares: ServerShares) -> (Group, Option<HsReader>) fails { RuleBroken } {
     let configured: [Group] = if cfg.groups.len() == 0 { GROUPS } else { cfg.groups }
-    let retry: Option<Group> = .None
     for group in configured {
         let (supported, share) = match group {
             .X25519 => (supported_x, shares.x25519)
@@ -345,10 +345,8 @@ priv fn srv_choose_group(cfg: SharedServerConfig, supported_x: bool, supported_p
             .Secp384r1 => (supported_384, shares.p384)
         }
         if !supported { continue }
-        if share is .Some(_) { return (group, share) }
-        if retry is .None { retry = .Some(group) }
+        return (group, share)
     }
-    if retry is .Some(group) { return (group, .None) }
     fail RuleBroken { rule: .NoCommonGroup }
 }
 
