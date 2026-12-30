@@ -45,8 +45,8 @@ Package {
         archives: [
             Archive {
                 target: "linux-x64"
-                url: "https://anoma.ly/release/awslc/files/eca8d3abe9fdde789e2a13c6585b7289cbd0a63378c9756216a3efc41cf80597/awslc-5.19.0-1-linux-x64.tar.gz"
-                sha256: "eca8d3abe9fdde789e2a13c6585b7289cbd0a63378c9756216a3efc41cf80597"
+                url: "https://github.com/u93ddafff/blood/releases/download/awslc-deps-v1/awslc-4.4.0-fips-linux-x64.tar.gz"
+                sha256: "b80aec7deb99a272f89090eec160fe4f7f71f30d2f5ee1f576cb8614dcafa3f3"
             },
             Archive {
                 target: "linux-arm64"
