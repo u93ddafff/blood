@@ -29,6 +29,7 @@
 #include <openssl/bn.h>
 #include <openssl/crypto.h>
 #include <openssl/ec.h>
+#include <openssl/nid.h>
 #include <openssl/ec_key.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
@@ -1994,6 +1995,22 @@ static void server_destroy(blood_tls_server *srv) {
     free(srv);
 }
 
+/* Sets the TLS 1.3 key-exchange groups by IANA code point. Uses SSL_CTX_set1_groups (NIDs), which
+ * exists in AWS-LC 4.x (FIPS branch) and 5.x, unlike SSL_CTX_set1_group_ids (5.x only). */
+static int set_ctx_groups(SSL_CTX *ctx, const uint16_t *ids, size_t n) {
+    int nids[3];
+    if (n == 0u || n > 3u) return 0;
+    for (size_t i = 0; i < n; i++) {
+        switch (ids[i]) {
+            case 0x001du: nids[i] = NID_X25519; break;
+            case 0x0017u: nids[i] = NID_X9_62_prime256v1; break;
+            case 0x0018u: nids[i] = NID_secp384r1; break;
+            default: return 0;
+        }
+    }
+    return SSL_CTX_set1_groups(ctx, nids, n);
+}
+
 static void server_release(blood_tls_server *srv) {
     if (srv == NULL) return;
     if (atomic_fetch_sub_explicit(&srv->refs, 1u, memory_order_acq_rel) == 1u) {
@@ -2071,7 +2088,7 @@ blood_tls_server *blood_tls_server_new(blood_tls_ctx *ctx,
     if (SSL_CTX_set_min_proto_version(srv->ssl_ctx, TLS1_3_VERSION) != 1 ||
         SSL_CTX_set_max_proto_version(srv->ssl_ctx, TLS1_3_VERSION) != 1 ||
         SSL_CTX_set_ciphersuites(srv->ssl_ctx, suites_str) != 1 ||
-        SSL_CTX_set1_group_ids(srv->ssl_ctx, groups, groups_len) != 1 ||
+        set_ctx_groups(srv->ssl_ctx, groups, groups_len) != 1 ||
         SSL_CTX_set_signing_algorithm_prefs(srv->ssl_ctx, SIGN_PREFS, 6u) != 1) {
         goto fail;
     }
